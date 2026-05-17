@@ -1,0 +1,882 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>S&S Field Store</title>
+<meta name="description" content="Saints &amp; Shadows field store — browse and cart gear for your session.">
+<meta name="theme-color" content="#08090b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="S&amp;S Store">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#08090b;color:#efe6d7;font-family:Georgia,serif;padding-bottom:90px;-webkit-text-size-adjust:100%}
+header{padding:14px 16px;background:#10141b;border-bottom:1px solid #303744}
+h1{font-size:20px;margin:0;line-height:1.2}
+.sub{font-size:12px;color:#aaa199;margin-top:3px}
+.controls{position:sticky;top:0;background:#08090b;padding:10px 12px;border-bottom:1px solid #303744;z-index:5}
+input,select,button{font-size:16px;font-family:inherit;-webkit-appearance:none;appearance:none}
+input,select{width:100%;min-height:48px;background:#0c0f14;color:#efe6d7;border:1px solid #303744;border-radius:10px;padding:10px 12px}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23aaa199' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+.filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.filter-label{font-size:11px;color:#aaa199;margin-bottom:4px;letter-spacing:.03em;text-transform:uppercase}
+.budget-wrap{display:flex;flex-direction:column}
+.budget-wrap input{padding-left:20px;position:relative}
+.budget-prefix{position:relative}
+.budget-prefix::before{content:'$';position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#aaa199;font-size:16px;pointer-events:none;z-index:1}
+#count{font-size:12px;color:#aaa199;margin-top:8px}
+main{padding:4px 0}
+.item{margin:8px 10px;padding:14px;border:1px solid #303744;border-radius:14px;background:#141922}
+.name{font-size:17px;font-weight:bold;line-height:1.25}
+.price{color:#c7a45b;font-weight:bold;font-size:16px;margin-top:5px}
+.tags{font-size:11px;color:#aaa199;margin:6px 0 5px;letter-spacing:.02em}
+.notes{font-size:13px;color:#d4cabc;line-height:1.4}
+.add{width:100%;min-height:48px;margin-top:12px;border-radius:10px;border:1px solid #c7a45b;background:#2a2417;color:#c7a45b;font-weight:bold;font-size:15px;letter-spacing:.03em;cursor:pointer;transition:background .15s,color .15s}
+.add:active{background:#3a3120;color:#e0b96a}
+.hide{display:none}
+/* Cart bar */
+.cartbar{position:fixed;left:0;right:0;bottom:0;background:#10141b;border-top:1px solid #303744;padding:10px 14px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.cartbar small{display:block;color:#aaa199;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.cartbar b{color:#c7a45b;font-size:18px}
+.cartbar button{min-height:48px;border-radius:10px;background:#c7a45b;color:#111;border:0;font-weight:bold;padding:0 18px;font-size:15px;cursor:pointer;white-space:nowrap}
+/* Cart drawer */
+.drawer{position:fixed;left:0;right:0;bottom:0;height:90vh;background:#10141b;border-top:1px solid #c7a45b;border-radius:18px 18px 0 0;transform:translateY(100%);transition:.25s cubic-bezier(.32,.72,0,1);z-index:20;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px max(14px,env(safe-area-inset-bottom))}
+.drawer.open{transform:translateY(0)}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.head h2{margin:0;font-size:18px}
+.head button{width:44px;height:44px;border-radius:10px;background:#1a202a;color:#efe6d7;border:1px solid #303744;font-size:20px;cursor:pointer}
+.cartrow{border:1px solid #303744;border-radius:10px;padding:10px 12px;margin:8px 0;background:#090c11}
+.carttop{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.carttop b{font-size:15px;line-height:1.3}
+.carttop span{color:#c7a45b;font-weight:bold;white-space:nowrap}
+.qty{display:flex;align-items:center;gap:4px;margin-top:8px}
+.qty button{width:44px;height:44px;background:#1a202a;color:#efe6d7;border:1px solid #303744;border-radius:8px;font-size:20px;cursor:pointer;flex-shrink:0}
+.qty span{min-width:32px;text-align:center;font-size:16px}
+.sum{border-top:1px solid #303744;margin-top:12px;padding-top:10px}
+.sum div{display:flex;justify-content:space-between;margin:7px 0;font-size:14px}
+.sum b{color:#c7a45b}
+#clear{width:100%;min-height:48px;margin:10px 0 8px;border-radius:10px;background:#1a202a;color:#efe6d7;border:1px solid #303744;font-size:15px;cursor:pointer}
+textarea{width:100%;height:130px;background:#08090b;color:#efe6d7;border:1px solid #303744;border-radius:10px;padding:10px;font-family:monospace;font-size:12px;resize:vertical}
+/* Desktop layout */
+@media(min-width:800px){
+  body{padding-bottom:0}
+  .layout{display:grid;grid-template-columns:1fr 360px}
+  main{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-content:start}
+  .cartbar{display:none}
+  .drawer{position:sticky;top:0;height:100vh;transform:none;border-radius:0;border-top:0;border-left:1px solid #303744;overflow-y:auto}
+  .head button{display:none}
+}
+/* Larger phones landscape */
+@media(max-width:799px) and (max-height:500px){
+  .drawer{height:95vh}
+}
+</style>
+</head>
+<body>
+<header><h1>S&S Field Store</h1><div class="sub" id="offline-banner" style="display:none;color:#c7a45b">● Offline mode — all items available</div><div class="sub" id="online-banner">Browse &amp; cart gear for your session.</div></header>
+<section class="controls">
+<input id="q" placeholder="Search items…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+<div class="filter-row">
+  <div>
+    <div class="filter-label">Archetype</div>
+    <select id="tag"><option>All</option><option>Any</option><option>Faithful</option><option>Academic</option><option>Pragmatist</option><option>Wanderer</option></select>
+  </div>
+  <div>
+    <div class="filter-label">Budget</div>
+    <div class="budget-prefix"><input id="budget" type="number" value="400" min="0"></div>
+  </div>
+</div>
+<div id="count" class="sub">96 item(s)</div>
+</section>
+<div class="layout">
+<main id="items">
+
+<div class="item" data-cat="Melee" data-tag="Any" data-search="lead pipe melee any str 1d10.">
+  <div class="name">Lead Pipe</div>
+  <div class="price">$20</div>
+  <div class="tags">Melee • Grid 2x1 • Any</div>
+  <div class="notes">STR 1d10.</div>
+  <button class="add" data-index="0">Add</button>
+</div>
+<div class="item" data-cat="Melee" data-tag="Any" data-search="combat knife melee any spd 1d6. concealable.">
+  <div class="name">Combat Knife</div>
+  <div class="price">$75</div>
+  <div class="tags">Melee • Grid 1x1 • Any</div>
+  <div class="notes">SPD 1d6. Concealable.</div>
+  <button class="add" data-index="1">Add</button>
+</div>
+<div class="item" data-cat="Melee" data-tag="Any" data-search="crowbar melee any str 2d8. +10% pry/jam checks.">
+  <div class="name">Crowbar</div>
+  <div class="price">$60</div>
+  <div class="tags">Melee • Grid 2x1 • Any</div>
+  <div class="notes">STR 2d8. +10% pry/jam checks.</div>
+  <button class="add" data-index="2">Add</button>
+</div>
+<div class="item" data-cat="Melee" data-tag="Any" data-search="hatchet melee any str 1d10. throwable at penalty.">
+  <div class="name">Hatchet</div>
+  <div class="price">$45</div>
+  <div class="tags">Melee • Grid 1x1 • Any</div>
+  <div class="notes">STR 1d10. Throwable at penalty.</div>
+  <button class="add" data-index="3">Add</button>
+</div>
+<div class="item" data-cat="Melee" data-tag="Any" data-search="fire axe melee any str 2d10. heavy, devastating, conspicuous.">
+  <div class="name">Fire Axe</div>
+  <div class="price">$250</div>
+  <div class="tags">Melee • Grid 2x1 • Any</div>
+  <div class="notes">STR 2d10. Heavy, devastating, conspicuous.</div>
+  <button class="add" data-index="4">Add</button>
+</div>
+<div class="item" data-cat="Melee" data-tag="Pragmatist" data-search="breaching hammer melee pragmatist str 2d10. advantage on doors/barricades.">
+  <div class="name">Breaching Hammer</div>
+  <div class="price">$300</div>
+  <div class="tags">Melee • Grid 2x1 • Pragmatist</div>
+  <div class="notes">STR 2d10. Advantage on doors/barricades.</div>
+  <button class="add" data-index="5">Add</button>
+</div>
+<div class="item" data-cat="Melee" data-tag="Pragmatist" data-search="tactical baton melee pragmatist spd 2d6. criticals hinder target.">
+  <div class="name">Tactical Baton</div>
+  <div class="price">$200</div>
+  <div class="tags">Melee • Grid 2x1 • Pragmatist</div>
+  <div class="notes">SPD 2d6. Criticals hinder target.</div>
+  <button class="add" data-index="6">Add</button>
+</div>
+<div class="item" data-cat="Melee" data-tag="Pragmatist" data-search="high-voltage stun baton melee pragmatist spd 1d6. soma save or stunned.">
+  <div class="name">High-Voltage Stun Baton</div>
+  <div class="price">$600</div>
+  <div class="tags">Melee • Grid 2x1 • Pragmatist</div>
+  <div class="notes">SPD 1d6. SOMA save or stunned.</div>
+  <button class="add" data-index="7">Add</button>
+</div>
+<div class="item" data-cat="Melee" data-tag="Wanderer" data-search="machete (heavy) melee wanderer str 2d8. good vs flesh/foliage.">
+  <div class="name">Machete (Heavy)</div>
+  <div class="price">$180</div>
+  <div class="tags">Melee • Grid 2x1 • Wanderer</div>
+  <div class="notes">STR 2d8. Good vs flesh/foliage.</div>
+  <button class="add" data-index="8">Add</button>
+</div>
+<div class="item" data-cat="Melee" data-tag="Wanderer" data-search="entrenching tool melee wanderer str 2d6. counts as tool.">
+  <div class="name">Entrenching Tool</div>
+  <div class="price">$120</div>
+  <div class="tags">Melee • Grid 2x1 • Wanderer</div>
+  <div class="notes">STR 2d6. Counts as tool.</div>
+  <button class="add" data-index="9">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Any" data-search=".38 revolver firearms any spd 2d6. 6 shots. melee–near.">
+  <div class="name">.38 Revolver</div>
+  <div class="price">$350</div>
+  <div class="tags">Firearms • Grid 1x1 • Any</div>
+  <div class="notes">SPD 2d6. 6 shots. Melee–Near.</div>
+  <button class="add" data-index="10">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Any" data-search="9mm pistol firearms any spd 2d8. 10 shots. near–far.">
+  <div class="name">9mm Pistol</div>
+  <div class="price">$450</div>
+  <div class="tags">Firearms • Grid 1x1 • Any</div>
+  <div class="notes">SPD 2d8. 10 shots. Near–Far.</div>
+  <button class="add" data-index="11">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Pragmatist / Wanderer" data-search="pump shotgun firearms pragmatist / wanderer spd 2d10. 2 shots. melee–far.">
+  <div class="name">Pump Shotgun</div>
+  <div class="price">$650</div>
+  <div class="tags">Firearms • Grid 2x1 • Pragmatist / Wanderer</div>
+  <div class="notes">SPD 2d10. 2 shots. Melee–Far.</div>
+  <button class="add" data-index="12">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Academic" data-search=".22 hunting rifle firearms academic spd 2d8. 5 shots. near–distant.">
+  <div class="name">.22 Hunting Rifle</div>
+  <div class="price">$500</div>
+  <div class="tags">Firearms • Grid 2x1 • Academic</div>
+  <div class="notes">SPD 2d8. 5 shots. Near–Distant.</div>
+  <button class="add" data-index="13">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Wanderer" data-search="modern crossbow firearms wanderer str 2d6. 1 shot. near–far.">
+  <div class="name">Modern Crossbow</div>
+  <div class="price">$300</div>
+  <div class="tags">Firearms • Grid 2x1 • Wanderer</div>
+  <div class="notes">STR 2d6. 1 shot. Near–Far.</div>
+  <button class="add" data-index="14">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Any" data-search="nail gun firearms any int 1d10. 3 shots. melee–near.">
+  <div class="name">Nail Gun</div>
+  <div class="price">$100</div>
+  <div class="tags">Firearms • Grid 1x1 • Any</div>
+  <div class="notes">INT 1d10. 3 shots. Melee–Near.</div>
+  <button class="add" data-index="15">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Any" data-search="heavy revolver firearms any str 3d6. 6 shots.">
+  <div class="name">Heavy Revolver</div>
+  <div class="price">$900</div>
+  <div class="tags">Firearms • Grid 1x1 • Any</div>
+  <div class="notes">STR 3d6. 6 shots.</div>
+  <button class="add" data-index="16">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Pragmatist / Wanderer" data-search="handcannon firearms pragmatist / wanderer str 3d8. 5 shots.">
+  <div class="name">Handcannon</div>
+  <div class="price">$1,200</div>
+  <div class="tags">Firearms • Grid 1x1 • Pragmatist / Wanderer</div>
+  <div class="notes">STR 3d8. 5 shots.</div>
+  <button class="add" data-index="17">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Pragmatist" data-search="tactical shotgun firearms pragmatist str 3d10. 4 shots.">
+  <div class="name">Tactical Shotgun</div>
+  <div class="price">$1,500</div>
+  <div class="tags">Firearms • Grid 2x1 • Pragmatist</div>
+  <div class="notes">STR 3d10. 4 shots.</div>
+  <button class="add" data-index="18">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Wanderer" data-search="advanced rifle firearms wanderer spd 3d10. 5 shots.">
+  <div class="name">Advanced Rifle</div>
+  <div class="price">$2,000</div>
+  <div class="tags">Firearms • Grid 2x1 • Wanderer</div>
+  <div class="notes">SPD 3d10. 5 shots.</div>
+  <button class="add" data-index="19">Add</button>
+</div>
+<div class="item" data-cat="Firearms" data-tag="Wanderer" data-search="precision rifle firearms wanderer spd 4d8. 3 shots.">
+  <div class="name">Precision Rifle</div>
+  <div class="price">$3,500</div>
+  <div class="tags">Firearms • Grid 2x1 • Wanderer</div>
+  <div class="notes">SPD 4d8. 3 shots.</div>
+  <button class="add" data-index="20">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Any" data-search="standard rounds ammo any 4 reloads.">
+  <div class="name">Standard Rounds</div>
+  <div class="price">$35</div>
+  <div class="tags">Ammo • Grid 1x1 • Any</div>
+  <div class="notes">4 reloads.</div>
+  <button class="add" data-index="21">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Any" data-search="9mm rounds ammo any 3 reloads.">
+  <div class="name">9mm Rounds</div>
+  <div class="price">$35</div>
+  <div class="tags">Ammo • Grid 1x1 • Any</div>
+  <div class="notes">3 reloads.</div>
+  <button class="add" data-index="22">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Any" data-search=".38 special ammo any 3 reloads.">
+  <div class="name">.38 Special</div>
+  <div class="price">$40</div>
+  <div class="tags">Ammo • Grid 1x1 • Any</div>
+  <div class="notes">3 reloads.</div>
+  <button class="add" data-index="23">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Any" data-search="12 gauge shells ammo any 3 reloads.">
+  <div class="name">12 Gauge Shells</div>
+  <div class="price">$45</div>
+  <div class="tags">Ammo • Grid 1x1 • Any</div>
+  <div class="notes">3 reloads.</div>
+  <button class="add" data-index="24">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Any" data-search=".22 lr ammo any 3 reloads.">
+  <div class="name">.22 LR</div>
+  <div class="price">$30</div>
+  <div class="tags">Ammo • Grid 1x1 • Any</div>
+  <div class="notes">3 reloads.</div>
+  <button class="add" data-index="25">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Academic" data-search=".308 winchester ammo academic 3 reloads.">
+  <div class="name">.308 Winchester</div>
+  <div class="price">$65</div>
+  <div class="tags">Ammo • Grid 1x1 • Academic</div>
+  <div class="notes">3 reloads.</div>
+  <button class="add" data-index="26">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Wanderer" data-search="crossbow bolts ammo wanderer 3 reloads.">
+  <div class="name">Crossbow Bolts</div>
+  <div class="price">$25</div>
+  <div class="tags">Ammo • Grid 1x1 • Wanderer</div>
+  <div class="notes">3 reloads.</div>
+  <button class="add" data-index="27">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Faithful" data-search="blessed rounds ammo faithful +1d4 vs demons / veil-touched.">
+  <div class="name">Blessed Rounds</div>
+  <div class="price">$80</div>
+  <div class="tags">Ammo • Grid 1x1 • Faithful</div>
+  <div class="notes">+1d4 vs demons / Veil-touched.</div>
+  <button class="add" data-index="28">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Faithful" data-search="salt rounds ammo faithful +1d4 vs spirits / revenants.">
+  <div class="name">Salt Rounds</div>
+  <div class="price">$50</div>
+  <div class="tags">Ammo • Grid 1x1 • Faithful</div>
+  <div class="notes">+1d4 vs spirits / revenants.</div>
+  <button class="add" data-index="29">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Any" data-search="silvered rounds ammo any +1d6 vs werecreatures / cursed.">
+  <div class="name">Silvered Rounds</div>
+  <div class="price">$70</div>
+  <div class="tags">Ammo • Grid 1x1 • Any</div>
+  <div class="notes">+1d6 vs werecreatures / cursed.</div>
+  <button class="add" data-index="30">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Wanderer" data-search="iron slugs ammo wanderer +1d4 vs fey / cryptids.">
+  <div class="name">Iron Slugs</div>
+  <div class="price">$60</div>
+  <div class="tags">Ammo • Grid 1x1 • Wanderer</div>
+  <div class="notes">+1d4 vs fey / cryptids.</div>
+  <button class="add" data-index="31">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Academic" data-search="tracer rounds ammo academic reveals phased/invisible enemies.">
+  <div class="name">Tracer Rounds</div>
+  <div class="price">$40</div>
+  <div class="tags">Ammo • Grid 1x1 • Academic</div>
+  <div class="notes">Reveals phased/invisible enemies.</div>
+  <button class="add" data-index="32">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Pragmatist" data-search="incendiary shells ammo pragmatist sets flammable targets ablaze.">
+  <div class="name">Incendiary Shells</div>
+  <div class="price">$90</div>
+  <div class="tags">Ammo • Grid 1x1 • Pragmatist</div>
+  <div class="notes">Sets flammable targets ablaze.</div>
+  <button class="add" data-index="33">Add</button>
+</div>
+<div class="item" data-cat="Ammo" data-tag="Pragmatist" data-search="armor-piercing rounds ammo pragmatist ignores 1 ar.">
+  <div class="name">Armor-Piercing Rounds</div>
+  <div class="price">$70</div>
+  <div class="tags">Ammo • Grid 1x1 • Pragmatist</div>
+  <div class="notes">Ignores 1 AR.</div>
+  <button class="add" data-index="34">Add</button>
+</div>
+<div class="item" data-cat="Armor" data-tag="Any" data-search="civilian wear armor any ar 0.">
+  <div class="name">Civilian Wear</div>
+  <div class="price">$0</div>
+  <div class="tags">Armor • Grid 0 • Any</div>
+  <div class="notes">AR 0.</div>
+  <button class="add" data-index="35">Add</button>
+</div>
+<div class="item" data-cat="Armor" data-tag="Pragmatist" data-search="leather armor pragmatist ar 2.">
+  <div class="name">Leather</div>
+  <div class="price">$50</div>
+  <div class="tags">Armor • Grid 1x1 • Pragmatist</div>
+  <div class="notes">AR 2.</div>
+  <button class="add" data-index="36">Add</button>
+</div>
+<div class="item" data-cat="Armor" data-tag="Pragmatist" data-search="studded leather armor pragmatist ar 3.">
+  <div class="name">Studded Leather</div>
+  <div class="price">$200</div>
+  <div class="tags">Armor • Grid 1x1 • Pragmatist</div>
+  <div class="notes">AR 3.</div>
+  <button class="add" data-index="37">Add</button>
+</div>
+<div class="item" data-cat="Armor" data-tag="Pragmatist" data-search="ballistic weave armor pragmatist ar 4.">
+  <div class="name">Ballistic Weave</div>
+  <div class="price">$600</div>
+  <div class="tags">Armor • Grid 1x1 • Pragmatist</div>
+  <div class="notes">AR 4.</div>
+  <button class="add" data-index="38">Add</button>
+</div>
+<div class="item" data-cat="Armor" data-tag="Any" data-search="trench coat armor any ar 2. can conceal/carry a 1x1 item.">
+  <div class="name">Trench Coat</div>
+  <div class="price">$75</div>
+  <div class="tags">Armor • Grid 2x1 • Any</div>
+  <div class="notes">AR 2. Can conceal/carry a 1x1 item.</div>
+  <button class="add" data-index="39">Add</button>
+</div>
+<div class="item" data-cat="Armor" data-tag="Faithful" data-search="clerical garb armor faithful ar 2. grants +2 sp.">
+  <div class="name">Clerical Garb</div>
+  <div class="price">$100</div>
+  <div class="tags">Armor • Grid 1x1 • Faithful</div>
+  <div class="notes">AR 2. Grants +2 SP.</div>
+  <button class="add" data-index="40">Add</button>
+</div>
+<div class="item" data-cat="Armor" data-tag="Any" data-search="work gear armor any ar 2.">
+  <div class="name">Work Gear</div>
+  <div class="price">$40</div>
+  <div class="tags">Armor • Grid 1x1 • Any</div>
+  <div class="notes">AR 2.</div>
+  <button class="add" data-index="41">Add</button>
+</div>
+<div class="item" data-cat="Armor" data-tag="Pragmatist" data-search="riot suit armor pragmatist ar 4. conspicuous.">
+  <div class="name">Riot Suit</div>
+  <div class="price">$800</div>
+  <div class="tags">Armor • Grid 2x1 • Pragmatist</div>
+  <div class="notes">AR 4. Conspicuous.</div>
+  <button class="add" data-index="42">Add</button>
+</div>
+<div class="item" data-cat="Storage" data-tag="Any" data-search="backpack storage any adds 3x3 storage; outside-combat access.">
+  <div class="name">Backpack</div>
+  <div class="price">$80</div>
+  <div class="tags">Storage • Grid 2x1 • Any</div>
+  <div class="notes">Adds 3x3 storage; outside-combat access.</div>
+  <button class="add" data-index="43">Add</button>
+</div>
+<div class="item" data-cat="Storage" data-tag="Any" data-search="satchel storage any adds 2x2 storage; can access in combat with action.">
+  <div class="name">Satchel</div>
+  <div class="price">$65</div>
+  <div class="tags">Storage • Grid 1x1 • Any</div>
+  <div class="notes">Adds 2x2 storage; can access in combat with action.</div>
+  <button class="add" data-index="44">Add</button>
+</div>
+<div class="item" data-cat="Storage" data-tag="Any" data-search="bandolier storage any adds 1x3/3x1 for ammo or small tools.">
+  <div class="name">Bandolier</div>
+  <div class="price">$40</div>
+  <div class="tags">Storage • Grid 1x1 • Any</div>
+  <div class="notes">Adds 1x3/3x1 for ammo or small tools.</div>
+  <button class="add" data-index="45">Add</button>
+</div>
+<div class="item" data-cat="Storage" data-tag="Academic" data-search="toolbelt storage academic adds 1x2 tools-only storage.">
+  <div class="name">Toolbelt</div>
+  <div class="price">$45</div>
+  <div class="tags">Storage • Grid 1x1 • Academic</div>
+  <div class="notes">Adds 1x2 tools-only storage.</div>
+  <button class="add" data-index="46">Add</button>
+</div>
+<div class="item" data-cat="Storage" data-tag="Pragmatist" data-search="holster storage pragmatist quick-draw one sidearm.">
+  <div class="name">Holster</div>
+  <div class="price">$25</div>
+  <div class="tags">Storage • Grid 1x1 • Pragmatist</div>
+  <div class="notes">Quick-draw one sidearm.</div>
+  <button class="add" data-index="47">Add</button>
+</div>
+<div class="item" data-cat="Healing" data-tag="Any" data-search="healing ointment healing any heals 1d6. no overheal, no wounds.">
+  <div class="name">Healing Ointment</div>
+  <div class="price">$15</div>
+  <div class="tags">Healing • Grid 1x1 • Any</div>
+  <div class="notes">Heals 1d6. No overheal, no wounds.</div>
+  <button class="add" data-index="48">Add</button>
+</div>
+<div class="item" data-cat="Healing" data-tag="Any" data-search="bandages healing any heals 1 wound.">
+  <div class="name">Bandages</div>
+  <div class="price">$10</div>
+  <div class="tags">Healing • Grid 1x1 • Any</div>
+  <div class="notes">Heals 1 wound.</div>
+  <button class="add" data-index="49">Add</button>
+</div>
+<div class="item" data-cat="Healing" data-tag="Any" data-search="first aid spray healing any heals 2d4. overheals.">
+  <div class="name">First Aid Spray</div>
+  <div class="price">$25</div>
+  <div class="tags">Healing • Grid 1x1 • Any</div>
+  <div class="notes">Heals 2d4. Overheals.</div>
+  <button class="add" data-index="50">Add</button>
+</div>
+<div class="item" data-cat="Healing" data-tag="Any" data-search="pain killers healing any 4 uses. heals 2d8, overheals. addiction risk.">
+  <div class="name">Pain Killers</div>
+  <div class="price">$35</div>
+  <div class="tags">Healing • Grid 1x1 • Any</div>
+  <div class="notes">4 uses. Heals 2d8, overheals. Addiction risk.</div>
+  <button class="add" data-index="51">Add</button>
+</div>
+<div class="item" data-cat="Healing" data-tag="Academic" data-search="medkit healing academic 4 uses of 1d12. can overheal and heal wounds.">
+  <div class="name">Medkit</div>
+  <div class="price">$125</div>
+  <div class="tags">Healing • Grid 2x1 • Academic</div>
+  <div class="notes">4 uses of 1d12. Can overheal and heal wounds.</div>
+  <button class="add" data-index="52">Add</button>
+</div>
+<div class="item" data-cat="Healing" data-tag="Academic" data-search="ampoule healing academic restores unconscious character to full health/wounds; exhausted after.">
+  <div class="name">Ampoule</div>
+  <div class="price">$350</div>
+  <div class="tags">Healing • Grid 1x1 • Academic</div>
+  <div class="notes">Restores unconscious character to full health/wounds; Exhausted after.</div>
+  <button class="add" data-index="53">Add</button>
+</div>
+<div class="item" data-cat="Healing" data-tag="Any" data-search="antistress pills healing any 4 uses. reduces 1d8 pressure.">
+  <div class="name">Antistress Pills</div>
+  <div class="price">$40</div>
+  <div class="tags">Healing • Grid 1x1 • Any</div>
+  <div class="notes">4 uses. Reduces 1d8 Pressure.</div>
+  <button class="add" data-index="54">Add</button>
+</div>
+<div class="item" data-cat="Healing" data-tag="Academic" data-search="adrenaline shot healing academic single use. extra combat action for a full day.">
+  <div class="name">Adrenaline Shot</div>
+  <div class="price">$150</div>
+  <div class="tags">Healing • Grid 1x1 • Academic</div>
+  <div class="notes">Single use. Extra combat action for a full day.</div>
+  <button class="add" data-index="55">Add</button>
+</div>
+<div class="item" data-cat="Consumables" data-tag="Any" data-search="cigarettes consumables any 20. reduce 1d2 pressure; addiction risk.">
+  <div class="name">Cigarettes</div>
+  <div class="price">$10</div>
+  <div class="tags">Consumables • Grid 1x1 • Any</div>
+  <div class="notes">20. Reduce 1d2 Pressure; addiction risk.</div>
+  <button class="add" data-index="56">Add</button>
+</div>
+<div class="item" data-cat="Consumables" data-tag="Any" data-search="lip pillows consumables any 10 pouches. reduce 1d2 pressure.">
+  <div class="name">Lip Pillows</div>
+  <div class="price">$8</div>
+  <div class="tags">Consumables • Grid 1x1 • Any</div>
+  <div class="notes">10 pouches. Reduce 1d2 Pressure.</div>
+  <button class="add" data-index="57">Add</button>
+</div>
+<div class="item" data-cat="Consumables" data-tag="Any" data-search="dip consumables any 10 uses. reduce 1 pressure/hour.">
+  <div class="name">Dip</div>
+  <div class="price">$8</div>
+  <div class="tags">Consumables • Grid 1x1 • Any</div>
+  <div class="notes">10 uses. Reduce 1 Pressure/hour.</div>
+  <button class="add" data-index="58">Add</button>
+</div>
+<div class="item" data-cat="Consumables" data-tag="Any" data-search="beer consumables any 6 bottles. reduce 1d4 pressure per bottle.">
+  <div class="name">Beer</div>
+  <div class="price">$12</div>
+  <div class="tags">Consumables • Grid 1x1 • Any</div>
+  <div class="notes">6 bottles. Reduce 1d4 Pressure per bottle.</div>
+  <button class="add" data-index="59">Add</button>
+</div>
+<div class="item" data-cat="Consumables" data-tag="Any" data-search="liquor consumables any reduce 1d12 pressure; disadvantage after.">
+  <div class="name">Liquor</div>
+  <div class="price">$40</div>
+  <div class="tags">Consumables • Grid 1x1 • Any</div>
+  <div class="notes">Reduce 1d12 Pressure; disadvantage after.</div>
+  <button class="add" data-index="60">Add</button>
+</div>
+<div class="item" data-cat="Consumables" data-tag="Any" data-search="energy drinks and coffee consumables any gain an additional minor action this turn.">
+  <div class="name">Energy Drinks and Coffee</div>
+  <div class="price">$12</div>
+  <div class="tags">Consumables • Grid 1x1 • Any</div>
+  <div class="notes">Gain an additional Minor Action this turn.</div>
+  <button class="add" data-index="61">Add</button>
+</div>
+<div class="item" data-cat="Consumables" data-tag="Any" data-search="protein bar consumables any heal 1d2 hp.">
+  <div class="name">Protein Bar</div>
+  <div class="price">$5</div>
+  <div class="tags">Consumables • Grid 1x1 • Any</div>
+  <div class="notes">Heal 1d2 HP.</div>
+  <button class="add" data-index="62">Add</button>
+</div>
+<div class="item" data-cat="Consumables" data-tag="Wanderer" data-search="uppers consumables wanderer extra action or advantage on speed for game day; crash risk.">
+  <div class="name">Uppers</div>
+  <div class="price">$100</div>
+  <div class="tags">Consumables • Grid 1x1 • Wanderer</div>
+  <div class="notes">Extra action OR advantage on SPEED for game day; crash risk.</div>
+  <button class="add" data-index="63">Add</button>
+</div>
+<div class="item" data-cat="Consumables" data-tag="Wanderer" data-search="downers consumables wanderer reduce 2d6 pressure; immune to fear this scene; drawback.">
+  <div class="name">Downers</div>
+  <div class="price">$80</div>
+  <div class="tags">Consumables • Grid 1x1 • Wanderer</div>
+  <div class="notes">Reduce 2d6 Pressure; immune to Fear this scene; drawback.</div>
+  <button class="add" data-index="64">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="flashlight utility any battery-powered light.">
+  <div class="name">Flashlight</div>
+  <div class="price">$25</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">Battery-powered light.</div>
+  <button class="add" data-index="65">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="battery utility any powers devices.">
+  <div class="name">Battery</div>
+  <div class="price">$10</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">Powers devices.</div>
+  <button class="add" data-index="66">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="lighter utility any ignites flame sources.">
+  <div class="name">Lighter</div>
+  <div class="price">$15</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">Ignites flame sources.</div>
+  <button class="add" data-index="67">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="lockpick set utility any 5 uses. int check for locks.">
+  <div class="name">Lockpick Set</div>
+  <div class="price">$50</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">5 uses. INT check for locks.</div>
+  <button class="add" data-index="68">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="multi-tool utility any +10% mechanical/repair checks.">
+  <div class="name">Multi-tool</div>
+  <div class="price">$30</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">+10% mechanical/repair checks.</div>
+  <button class="add" data-index="69">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="emf reader utility any detects supernatural fields.">
+  <div class="name">EMF Reader</div>
+  <div class="price">$60</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">Detects supernatural fields.</div>
+  <button class="add" data-index="70">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="journal &amp; pen utility any +10% lore checks while documenting.">
+  <div class="name">Journal &amp; Pen</div>
+  <div class="price">$10</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">+10% Lore checks while documenting.</div>
+  <button class="add" data-index="71">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="pocket radio utility any can detect phased creatures / ghost signals.">
+  <div class="name">Pocket Radio</div>
+  <div class="price">$40</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">Can detect phased creatures / ghost signals.</div>
+  <button class="add" data-index="72">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="duct tape utility any 3 uses.">
+  <div class="name">Duct Tape</div>
+  <div class="price">$20</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">3 uses.</div>
+  <button class="add" data-index="73">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="rope (30 ft) utility any climb, pull, trip lines.">
+  <div class="name">Rope (30 ft)</div>
+  <div class="price">$25</div>
+  <div class="tags">Utility • Grid 1x2 • Any</div>
+  <div class="notes">Climb, pull, trip lines.</div>
+  <button class="add" data-index="74">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="rock salt utility any temporary lines/barriers.">
+  <div class="name">Rock Salt</div>
+  <div class="price">$10</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">Temporary lines/barriers.</div>
+  <button class="add" data-index="75">Add</button>
+</div>
+<div class="item" data-cat="Utility" data-tag="Any" data-search="iron shavings utility any mark movement or disrupt entities.">
+  <div class="name">Iron Shavings</div>
+  <div class="price">$10</div>
+  <div class="tags">Utility • Grid 1x1 • Any</div>
+  <div class="notes">Mark movement or disrupt entities.</div>
+  <button class="add" data-index="76">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Any" data-search="rosary / prayer rope relics any +1 max spirit point; prayer focus.">
+  <div class="name">Rosary / Prayer Rope</div>
+  <div class="price">$15</div>
+  <div class="tags">Relics • Grid 1x1 • Any</div>
+  <div class="notes">+1 max Spirit Point; prayer focus.</div>
+  <button class="add" data-index="77">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Faithful" data-search="prayer book / grimoire relics faithful memorize +1 prayer / spell.">
+  <div class="name">Prayer Book / Grimoire</div>
+  <div class="price">$25</div>
+  <div class="tags">Relics • Grid 1x1 • Faithful</div>
+  <div class="notes">Memorize +1 Prayer / Spell.</div>
+  <button class="add" data-index="78">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Faithful" data-search="occult kit relics faithful basic occult rites.">
+  <div class="name">Occult Kit</div>
+  <div class="price">$80</div>
+  <div class="tags">Relics • Grid 1x1 • Faithful</div>
+  <div class="notes">Basic Occult Rites.</div>
+  <button class="add" data-index="79">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Faithful" data-search="liturgical kit relics faithful basic liturgical rites.">
+  <div class="name">Liturgical Kit</div>
+  <div class="price">$120</div>
+  <div class="tags">Relics • Grid 1x1 • Faithful</div>
+  <div class="notes">Basic Liturgical Rites.</div>
+  <button class="add" data-index="80">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Faithful / Academic" data-search="sigil paper relics faithful / academic 10 sheets. spell/prayer sigils.">
+  <div class="name">Sigil Paper</div>
+  <div class="price">$25</div>
+  <div class="tags">Relics • Grid 1x1 • Faithful / Academic</div>
+  <div class="notes">10 sheets. Spell/prayer sigils.</div>
+  <button class="add" data-index="81">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Any" data-search="hand cross / talisman relics any +5% to spell/prayer casting.">
+  <div class="name">Hand Cross / Talisman</div>
+  <div class="price">$50</div>
+  <div class="tags">Relics • Grid 1x1 • Any</div>
+  <div class="notes">+5% to spell/prayer casting.</div>
+  <button class="add" data-index="82">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Faithful" data-search="holy water relics faithful 2 uses. restore 1d6 sp or 1d10 vs weakness.">
+  <div class="name">Holy Water</div>
+  <div class="price">$25</div>
+  <div class="tags">Relics • Grid 1x1 • Faithful</div>
+  <div class="notes">2 uses. Restore 1d6 SP or 1d10 vs weakness.</div>
+  <button class="add" data-index="83">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Faithful" data-search="blessed oil relics faithful 3 uses. restore 1d8 sp or bless threshold.">
+  <div class="name">Blessed Oil</div>
+  <div class="price">$45</div>
+  <div class="tags">Relics • Grid 1x1 • Faithful</div>
+  <div class="notes">3 uses. Restore 1d8 SP or bless threshold.</div>
+  <button class="add" data-index="84">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Faithful" data-search="spirit candle x3 relics faithful regain 1d4 sp during field rest.">
+  <div class="name">Spirit Candle x3</div>
+  <div class="price">$30</div>
+  <div class="tags">Relics • Grid 1x1 • Faithful</div>
+  <div class="notes">Regain 1d4 SP during Field Rest.</div>
+  <button class="add" data-index="85">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Any" data-search="minor bone relic relics any +3 max spirit points.">
+  <div class="name">Minor Bone Relic</div>
+  <div class="price">$250</div>
+  <div class="tags">Relics • Grid 1x1 • Any</div>
+  <div class="notes">+3 max Spirit Points.</div>
+  <button class="add" data-index="86">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Faithful" data-search="reliquary fragment relics faithful regain 1 sp after successful resolve, 1/scene.">
+  <div class="name">Reliquary Fragment</div>
+  <div class="price">$300</div>
+  <div class="tags">Relics • Grid 1x1 • Faithful</div>
+  <div class="notes">Regain 1 SP after successful Resolve, 1/scene.</div>
+  <button class="add" data-index="87">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Faithful / Academic" data-search="consecrated chalk relics faithful / academic draw circles, seal doors, hidden warnings.">
+  <div class="name">Consecrated Chalk</div>
+  <div class="price">$35</div>
+  <div class="tags">Relics • Grid 1x1 • Faithful / Academic</div>
+  <div class="notes">Draw circles, seal doors, hidden warnings.</div>
+  <button class="add" data-index="88">Add</button>
+</div>
+<div class="item" data-cat="Relics" data-tag="Faithful" data-search="blessed incense relics faithful spirits hesitate to enter 10-foot radius.">
+  <div class="name">Blessed Incense</div>
+  <div class="price">$80</div>
+  <div class="tags">Relics • Grid 1x1 • Faithful</div>
+  <div class="notes">Spirits hesitate to enter 10-foot radius.</div>
+  <button class="add" data-index="89">Add</button>
+</div>
+<div class="item" data-cat="Spirit Cameras" data-tag="Academic / Any" data-search="ikon ω digital camera spirit cameras academic / any spd 2d6 spiritual. battery.">
+  <div class="name">Ikon Ω Digital Camera</div>
+  <div class="price">$950</div>
+  <div class="tags">Spirit Cameras • Grid 2x1 • Academic / Any</div>
+  <div class="notes">SPD 2d6 Spiritual. Battery.</div>
+  <button class="add" data-index="90">Add</button>
+</div>
+<div class="item" data-cat="Spirit Cameras" data-tag="Faithful / Academic" data-search="spectera 500 film camera spirit cameras faithful / academic str or spd 2d10 spiritual. uses film.">
+  <div class="name">Spectera 500 Film Camera</div>
+  <div class="price">$750</div>
+  <div class="tags">Spirit Cameras • Grid 2x2 • Faithful / Academic</div>
+  <div class="notes">STR or SPD 2d10 Spiritual. Uses film.</div>
+  <button class="add" data-index="91">Add</button>
+</div>
+<div class="item" data-cat="Spirit Cameras" data-tag="Faithful / Academic" data-search="blessed film spirit cameras faithful / academic +holy damage vs demons/cursed.">
+  <div class="name">Blessed Film</div>
+  <div class="price">$80</div>
+  <div class="tags">Spirit Cameras • Grid 1x1 • Faithful / Academic</div>
+  <div class="notes">+holy damage vs demons/cursed.</div>
+  <button class="add" data-index="92">Add</button>
+</div>
+<div class="item" data-cat="Spirit Cameras" data-tag="Faithful / Academic" data-search="salted film spirit cameras faithful / academic +damage vs ghosts/revenants.">
+  <div class="name">Salted Film</div>
+  <div class="price">$50</div>
+  <div class="tags">Spirit Cameras • Grid 1x1 • Faithful / Academic</div>
+  <div class="notes">+damage vs ghosts/revenants.</div>
+  <button class="add" data-index="93">Add</button>
+</div>
+<div class="item" data-cat="Spirit Cameras" data-tag="Faithful / Academic" data-search="silver-nitrate film spirit cameras faithful / academic +damage vs werecreatures/cursed living.">
+  <div class="name">Silver-Nitrate Film</div>
+  <div class="price">$70</div>
+  <div class="tags">Spirit Cameras • Grid 1x1 • Faithful / Academic</div>
+  <div class="notes">+damage vs werecreatures/cursed living.</div>
+  <button class="add" data-index="94">Add</button>
+</div>
+<div class="item" data-cat="Spirit Cameras" data-tag="Faithful / Academic" data-search="iron emulsion film spirit cameras faithful / academic +damage vs fey/dreamborn/wild entities.">
+  <div class="name">Iron Emulsion Film</div>
+  <div class="price">$60</div>
+  <div class="tags">Spirit Cameras • Grid 1x1 • Faithful / Academic</div>
+  <div class="notes">+damage vs fey/Dreamborn/Wild entities.</div>
+  <button class="add" data-index="95">Add</button>
+</div>
+</main>
+<aside id="drawer" class="drawer">
+<div class="head"><h2>Cart</h2><button id="close">×</button></div>
+<div id="cart">No items yet.</div>
+<div class="sum">
+<div><span>Items</span><b id="num">0</b></div>
+<div><span>Subtotal</span><b id="subtotal">$0</b></div>
+<div><span>Total</span><b id="total">$0</b></div>
+<div><span>Remaining</span><b id="remaining">$400</b></div>
+</div>
+<button id="clear" style="width:100%;min-height:44px;margin:8px 0;border-radius:10px">Clear Cart</button>
+<textarea id="receipt" readonly></textarea>
+</aside>
+</div>
+<div class="cartbar"><div><small>Cart</small><b id="bar">$0 (0)</b></div><button id="open">View Cart</button></div>
+<script>
+var ITEMS = [{"name": "Lead Pipe", "category": "Melee", "cost": 20, "grid": "2x1", "tag": "Any", "notes": "STR 1d10."}, {"name": "Combat Knife", "category": "Melee", "cost": 75, "grid": "1x1", "tag": "Any", "notes": "SPD 1d6. Concealable."}, {"name": "Crowbar", "category": "Melee", "cost": 60, "grid": "2x1", "tag": "Any", "notes": "STR 2d8. +10% pry/jam checks."}, {"name": "Hatchet", "category": "Melee", "cost": 45, "grid": "1x1", "tag": "Any", "notes": "STR 1d10. Throwable at penalty."}, {"name": "Fire Axe", "category": "Melee", "cost": 250, "grid": "2x1", "tag": "Any", "notes": "STR 2d10. Heavy, devastating, conspicuous."}, {"name": "Breaching Hammer", "category": "Melee", "cost": 300, "grid": "2x1", "tag": "Pragmatist", "notes": "STR 2d10. Advantage on doors/barricades."}, {"name": "Tactical Baton", "category": "Melee", "cost": 200, "grid": "2x1", "tag": "Pragmatist", "notes": "SPD 2d6. Criticals hinder target."}, {"name": "High-Voltage Stun Baton", "category": "Melee", "cost": 600, "grid": "2x1", "tag": "Pragmatist", "notes": "SPD 1d6. SOMA save or stunned."}, {"name": "Machete (Heavy)", "category": "Melee", "cost": 180, "grid": "2x1", "tag": "Wanderer", "notes": "STR 2d8. Good vs flesh/foliage."}, {"name": "Entrenching Tool", "category": "Melee", "cost": 120, "grid": "2x1", "tag": "Wanderer", "notes": "STR 2d6. Counts as tool."}, {"name": ".38 Revolver", "category": "Firearms", "cost": 350, "grid": "1x1", "tag": "Any", "notes": "SPD 2d6. 6 shots. Melee–Near."}, {"name": "9mm Pistol", "category": "Firearms", "cost": 450, "grid": "1x1", "tag": "Any", "notes": "SPD 2d8. 10 shots. Near–Far."}, {"name": "Pump Shotgun", "category": "Firearms", "cost": 650, "grid": "2x1", "tag": "Pragmatist / Wanderer", "notes": "SPD 2d10. 2 shots. Melee–Far."}, {"name": ".22 Hunting Rifle", "category": "Firearms", "cost": 500, "grid": "2x1", "tag": "Academic", "notes": "SPD 2d8. 5 shots. Near–Distant."}, {"name": "Modern Crossbow", "category": "Firearms", "cost": 300, "grid": "2x1", "tag": "Wanderer", "notes": "STR 2d6. 1 shot. Near–Far."}, {"name": "Nail Gun", "category": "Firearms", "cost": 100, "grid": "1x1", "tag": "Any", "notes": "INT 1d10. 3 shots. Melee–Near."}, {"name": "Heavy Revolver", "category": "Firearms", "cost": 900, "grid": "1x1", "tag": "Any", "notes": "STR 3d6. 6 shots."}, {"name": "Handcannon", "category": "Firearms", "cost": 1200, "grid": "1x1", "tag": "Pragmatist / Wanderer", "notes": "STR 3d8. 5 shots."}, {"name": "Tactical Shotgun", "category": "Firearms", "cost": 1500, "grid": "2x1", "tag": "Pragmatist", "notes": "STR 3d10. 4 shots."}, {"name": "Advanced Rifle", "category": "Firearms", "cost": 2000, "grid": "2x1", "tag": "Wanderer", "notes": "SPD 3d10. 5 shots."}, {"name": "Precision Rifle", "category": "Firearms", "cost": 3500, "grid": "2x1", "tag": "Wanderer", "notes": "SPD 4d8. 3 shots."}, {"name": "Standard Rounds", "category": "Ammo", "cost": 35, "grid": "1x1", "tag": "Any", "notes": "4 reloads."}, {"name": "9mm Rounds", "category": "Ammo", "cost": 35, "grid": "1x1", "tag": "Any", "notes": "3 reloads."}, {"name": ".38 Special", "category": "Ammo", "cost": 40, "grid": "1x1", "tag": "Any", "notes": "3 reloads."}, {"name": "12 Gauge Shells", "category": "Ammo", "cost": 45, "grid": "1x1", "tag": "Any", "notes": "3 reloads."}, {"name": ".22 LR", "category": "Ammo", "cost": 30, "grid": "1x1", "tag": "Any", "notes": "3 reloads."}, {"name": ".308 Winchester", "category": "Ammo", "cost": 65, "grid": "1x1", "tag": "Academic", "notes": "3 reloads."}, {"name": "Crossbow Bolts", "category": "Ammo", "cost": 25, "grid": "1x1", "tag": "Wanderer", "notes": "3 reloads."}, {"name": "Blessed Rounds", "category": "Ammo", "cost": 80, "grid": "1x1", "tag": "Faithful", "notes": "+1d4 vs demons / Veil-touched."}, {"name": "Salt Rounds", "category": "Ammo", "cost": 50, "grid": "1x1", "tag": "Faithful", "notes": "+1d4 vs spirits / revenants."}, {"name": "Silvered Rounds", "category": "Ammo", "cost": 70, "grid": "1x1", "tag": "Any", "notes": "+1d6 vs werecreatures / cursed."}, {"name": "Iron Slugs", "category": "Ammo", "cost": 60, "grid": "1x1", "tag": "Wanderer", "notes": "+1d4 vs fey / cryptids."}, {"name": "Tracer Rounds", "category": "Ammo", "cost": 40, "grid": "1x1", "tag": "Academic", "notes": "Reveals phased/invisible enemies."}, {"name": "Incendiary Shells", "category": "Ammo", "cost": 90, "grid": "1x1", "tag": "Pragmatist", "notes": "Sets flammable targets ablaze."}, {"name": "Armor-Piercing Rounds", "category": "Ammo", "cost": 70, "grid": "1x1", "tag": "Pragmatist", "notes": "Ignores 1 AR."}, {"name": "Civilian Wear", "category": "Armor", "cost": 0, "grid": "0", "tag": "Any", "notes": "AR 0."}, {"name": "Leather", "category": "Armor", "cost": 50, "grid": "1x1", "tag": "Pragmatist", "notes": "AR 2."}, {"name": "Studded Leather", "category": "Armor", "cost": 200, "grid": "1x1", "tag": "Pragmatist", "notes": "AR 3."}, {"name": "Ballistic Weave", "category": "Armor", "cost": 600, "grid": "1x1", "tag": "Pragmatist", "notes": "AR 4."}, {"name": "Trench Coat", "category": "Armor", "cost": 75, "grid": "2x1", "tag": "Any", "notes": "AR 2. Can conceal/carry a 1x1 item."}, {"name": "Clerical Garb", "category": "Armor", "cost": 100, "grid": "1x1", "tag": "Faithful", "notes": "AR 2. Grants +2 SP."}, {"name": "Work Gear", "category": "Armor", "cost": 40, "grid": "1x1", "tag": "Any", "notes": "AR 2."}, {"name": "Riot Suit", "category": "Armor", "cost": 800, "grid": "2x1", "tag": "Pragmatist", "notes": "AR 4. Conspicuous."}, {"name": "Backpack", "category": "Storage", "cost": 80, "grid": "2x1", "tag": "Any", "notes": "Adds 3x3 storage; outside-combat access."}, {"name": "Satchel", "category": "Storage", "cost": 65, "grid": "1x1", "tag": "Any", "notes": "Adds 2x2 storage; can access in combat with action."}, {"name": "Bandolier", "category": "Storage", "cost": 40, "grid": "1x1", "tag": "Any", "notes": "Adds 1x3/3x1 for ammo or small tools."}, {"name": "Toolbelt", "category": "Storage", "cost": 45, "grid": "1x1", "tag": "Academic", "notes": "Adds 1x2 tools-only storage."}, {"name": "Holster", "category": "Storage", "cost": 25, "grid": "1x1", "tag": "Pragmatist", "notes": "Quick-draw one sidearm."}, {"name": "Healing Ointment", "category": "Healing", "cost": 15, "grid": "1x1", "tag": "Any", "notes": "Heals 1d6. No overheal, no wounds."}, {"name": "Bandages", "category": "Healing", "cost": 10, "grid": "1x1", "tag": "Any", "notes": "Heals 1 wound."}, {"name": "First Aid Spray", "category": "Healing", "cost": 25, "grid": "1x1", "tag": "Any", "notes": "Heals 2d4. Overheals."}, {"name": "Pain Killers", "category": "Healing", "cost": 35, "grid": "1x1", "tag": "Any", "notes": "4 uses. Heals 2d8, overheals. Addiction risk."}, {"name": "Medkit", "category": "Healing", "cost": 125, "grid": "2x1", "tag": "Academic", "notes": "4 uses of 1d12. Can overheal and heal wounds."}, {"name": "Ampoule", "category": "Healing", "cost": 350, "grid": "1x1", "tag": "Academic", "notes": "Restores unconscious character to full health/wounds; Exhausted after."}, {"name": "Antistress Pills", "category": "Healing", "cost": 40, "grid": "1x1", "tag": "Any", "notes": "4 uses. Reduces 1d8 Pressure."}, {"name": "Adrenaline Shot", "category": "Healing", "cost": 150, "grid": "1x1", "tag": "Academic", "notes": "Single use. Extra combat action for a full day."}, {"name": "Cigarettes", "category": "Consumables", "cost": 10, "grid": "1x1", "tag": "Any", "notes": "20. Reduce 1d2 Pressure; addiction risk."}, {"name": "Lip Pillows", "category": "Consumables", "cost": 8, "grid": "1x1", "tag": "Any", "notes": "10 pouches. Reduce 1d2 Pressure."}, {"name": "Dip", "category": "Consumables", "cost": 8, "grid": "1x1", "tag": "Any", "notes": "10 uses. Reduce 1 Pressure/hour."}, {"name": "Beer", "category": "Consumables", "cost": 12, "grid": "1x1", "tag": "Any", "notes": "6 bottles. Reduce 1d4 Pressure per bottle."}, {"name": "Liquor", "category": "Consumables", "cost": 40, "grid": "1x1", "tag": "Any", "notes": "Reduce 1d12 Pressure; disadvantage after."}, {"name": "Energy Drinks and Coffee", "category": "Consumables", "cost": 12, "grid": "1x1", "tag": "Any", "notes": "Gain an additional Minor Action this turn."}, {"name": "Protein Bar", "category": "Consumables", "cost": 5, "grid": "1x1", "tag": "Any", "notes": "Heal 1d2 HP."}, {"name": "Uppers", "category": "Consumables", "cost": 100, "grid": "1x1", "tag": "Wanderer", "notes": "Extra action OR advantage on SPEED for game day; crash risk."}, {"name": "Downers", "category": "Consumables", "cost": 80, "grid": "1x1", "tag": "Wanderer", "notes": "Reduce 2d6 Pressure; immune to Fear this scene; drawback."}, {"name": "Flashlight", "category": "Utility", "cost": 25, "grid": "1x1", "tag": "Any", "notes": "Battery-powered light."}, {"name": "Battery", "category": "Utility", "cost": 10, "grid": "1x1", "tag": "Any", "notes": "Powers devices."}, {"name": "Lighter", "category": "Utility", "cost": 15, "grid": "1x1", "tag": "Any", "notes": "Ignites flame sources."}, {"name": "Lockpick Set", "category": "Utility", "cost": 50, "grid": "1x1", "tag": "Any", "notes": "5 uses. INT check for locks."}, {"name": "Multi-tool", "category": "Utility", "cost": 30, "grid": "1x1", "tag": "Any", "notes": "+10% mechanical/repair checks."}, {"name": "EMF Reader", "category": "Utility", "cost": 60, "grid": "1x1", "tag": "Any", "notes": "Detects supernatural fields."}, {"name": "Journal & Pen", "category": "Utility", "cost": 10, "grid": "1x1", "tag": "Any", "notes": "+10% Lore checks while documenting."}, {"name": "Pocket Radio", "category": "Utility", "cost": 40, "grid": "1x1", "tag": "Any", "notes": "Can detect phased creatures / ghost signals."}, {"name": "Duct Tape", "category": "Utility", "cost": 20, "grid": "1x1", "tag": "Any", "notes": "3 uses."}, {"name": "Rope (30 ft)", "category": "Utility", "cost": 25, "grid": "1x2", "tag": "Any", "notes": "Climb, pull, trip lines."}, {"name": "Rock Salt", "category": "Utility", "cost": 10, "grid": "1x1", "tag": "Any", "notes": "Temporary lines/barriers."}, {"name": "Iron Shavings", "category": "Utility", "cost": 10, "grid": "1x1", "tag": "Any", "notes": "Mark movement or disrupt entities."}, {"name": "Rosary / Prayer Rope", "category": "Relics", "cost": 15, "grid": "1x1", "tag": "Any", "notes": "+1 max Spirit Point; prayer focus."}, {"name": "Prayer Book / Grimoire", "category": "Relics", "cost": 25, "grid": "1x1", "tag": "Faithful", "notes": "Memorize +1 Prayer / Spell."}, {"name": "Occult Kit", "category": "Relics", "cost": 80, "grid": "1x1", "tag": "Faithful", "notes": "Basic Occult Rites."}, {"name": "Liturgical Kit", "category": "Relics", "cost": 120, "grid": "1x1", "tag": "Faithful", "notes": "Basic Liturgical Rites."}, {"name": "Sigil Paper", "category": "Relics", "cost": 25, "grid": "1x1", "tag": "Faithful / Academic", "notes": "10 sheets. Spell/prayer sigils."}, {"name": "Hand Cross / Talisman", "category": "Relics", "cost": 50, "grid": "1x1", "tag": "Any", "notes": "+5% to spell/prayer casting."}, {"name": "Holy Water", "category": "Relics", "cost": 25, "grid": "1x1", "tag": "Faithful", "notes": "2 uses. Restore 1d6 SP or 1d10 vs weakness."}, {"name": "Blessed Oil", "category": "Relics", "cost": 45, "grid": "1x1", "tag": "Faithful", "notes": "3 uses. Restore 1d8 SP or bless threshold."}, {"name": "Spirit Candle x3", "category": "Relics", "cost": 30, "grid": "1x1", "tag": "Faithful", "notes": "Regain 1d4 SP during Field Rest."}, {"name": "Minor Bone Relic", "category": "Relics", "cost": 250, "grid": "1x1", "tag": "Any", "notes": "+3 max Spirit Points."}, {"name": "Reliquary Fragment", "category": "Relics", "cost": 300, "grid": "1x1", "tag": "Faithful", "notes": "Regain 1 SP after successful Resolve, 1/scene."}, {"name": "Consecrated Chalk", "category": "Relics", "cost": 35, "grid": "1x1", "tag": "Faithful / Academic", "notes": "Draw circles, seal doors, hidden warnings."}, {"name": "Blessed Incense", "category": "Relics", "cost": 80, "grid": "1x1", "tag": "Faithful", "notes": "Spirits hesitate to enter 10-foot radius."}, {"name": "Ikon Ω Digital Camera", "category": "Spirit Cameras", "cost": 950, "grid": "2x1", "tag": "Academic / Any", "notes": "SPD 2d6 Spiritual. Battery."}, {"name": "Spectera 500 Film Camera", "category": "Spirit Cameras", "cost": 750, "grid": "2x2", "tag": "Faithful / Academic", "notes": "STR or SPD 2d10 Spiritual. Uses film."}, {"name": "Blessed Film", "category": "Spirit Cameras", "cost": 80, "grid": "1x1", "tag": "Faithful / Academic", "notes": "+holy damage vs demons/cursed."}, {"name": "Salted Film", "category": "Spirit Cameras", "cost": 50, "grid": "1x1", "tag": "Faithful / Academic", "notes": "+damage vs ghosts/revenants."}, {"name": "Silver-Nitrate Film", "category": "Spirit Cameras", "cost": 70, "grid": "1x1", "tag": "Faithful / Academic", "notes": "+damage vs werecreatures/cursed living."}, {"name": "Iron Emulsion Film", "category": "Spirit Cameras", "cost": 60, "grid": "1x1", "tag": "Faithful / Academic", "notes": "+damage vs fey/Dreamborn/Wild entities."}];
+var CART = {};
+
+function money(n){ return "$" + Number(n).toLocaleString(); }
+
+function addItem(index){
+  var item = ITEMS[index];
+  var key = item.name;
+  if(!CART[key]) CART[key] = {name:item.name,cost:item.cost,category:item.category,grid:item.grid,tag:item.tag,qty:0};
+  CART[key].qty = CART[key].qty + 1;
+  updateCart();
+}
+
+function changeQty(name, delta){
+  if(!CART[name]) return;
+  CART[name].qty = CART[name].qty + delta;
+  if(CART[name].qty <= 0) delete CART[name];
+  updateCart();
+}
+
+function updateCart(){
+  var html = "";
+  var count = 0;
+  var subtotal = 0;
+  for(var key in CART){
+    if(CART.hasOwnProperty(key)){
+      var i = CART[key];
+      count += i.qty;
+      subtotal += i.cost * i.qty;
+      html += '<div class="cartrow"><div class="carttop"><b>'+i.name+'</b><span>'+money(i.cost*i.qty)+'</span></div>';
+      html += '<div class="sub">'+i.category+' • Grid '+i.grid+' • '+i.tag+'</div>';
+      html += '<div class="qty"><button onclick="changeQty(\''+key.replace(/'/g,"\\'")+'\',-1)">−</button><span>'+i.qty+'</span><button onclick="changeQty(\''+key.replace(/'/g,"\\'")+'\',1)">+</button></div></div>';
+    }
+  }
+  if(html === "") html = "No items yet.";
+  document.getElementById("cart").innerHTML = html;
+  var budget = Number(document.getElementById("budget").value || 0);
+  document.getElementById("num").innerHTML = count;
+  document.getElementById("subtotal").innerHTML = money(subtotal);
+  document.getElementById("total").innerHTML = money(subtotal);
+  document.getElementById("bar").innerHTML = money(subtotal) + " (" + count + ")";
+  document.getElementById("remaining").innerHTML = money(budget - subtotal);
+  makeReceipt(subtotal);
+}
+
+function makeReceipt(total){
+  var lines = ["SAINTS & SHADOWS FIELD RECEIPT","------------------------------"];
+  for(var key in CART){
+    if(CART.hasOwnProperty(key)){
+      var i = CART[key];
+      lines.push(i.qty+"x "+i.name+" — "+money(i.cost*i.qty));
+      lines.push("   "+i.category+" | Grid "+i.grid+" | "+i.tag);
+    }
+  }
+  lines.push("------------------------------");
+  lines.push("TOTAL: "+money(total));
+  document.getElementById("receipt").value = lines.join("\n");
+}
+
+function filterItems(){
+  var q = document.getElementById("q").value.toLowerCase();
+  var tag = document.getElementById("tag").value.toLowerCase();
+  var list = document.getElementsByClassName("item");
+  var shown = 0;
+  for(var i=0;i<list.length;i++){
+    var node = list[i];
+    var okSearch = node.getAttribute("data-search").indexOf(q) >= 0;
+    var okTag = tag === "all" || node.getAttribute("data-tag").toLowerCase().indexOf(tag) >= 0;
+    if(okSearch && okTag){ node.className = "item"; shown++; }
+    else node.className = "item hide";
+  }
+  document.getElementById("count").innerHTML = shown + " item(s)";
+}
+
+window.onload = function(){
+  var adds = document.getElementsByClassName("add");
+  for(var i=0;i<adds.length;i++){
+    adds[i].onclick = (function(index){ return function(){ addItem(index); }; })(Number(adds[i].getAttribute("data-index")));
+  }
+  document.getElementById("open").onclick = function(){ document.getElementById("drawer").className = "drawer open"; };
+  document.getElementById("close").onclick = function(){ document.getElementById("drawer").className = "drawer"; };
+  document.getElementById("clear").onclick = function(){ CART = {}; updateCart(); };
+  document.getElementById("q").onkeyup = filterItems;
+  document.getElementById("tag").onchange = filterItems;
+  document.getElementById("budget").onkeyup = updateCart;
+  document.getElementById("budget").onchange = updateCart;
+  updateCart();
+};
+</script>
+<script>
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+window.addEventListener('online',  function(){ document.getElementById('offline-banner').style.display='none'; document.getElementById('online-banner').style.display=''; });
+window.addEventListener('offline', function(){ document.getElementById('offline-banner').style.display=''; document.getElementById('online-banner').style.display='none'; });
+</script>
+</body>
+</html>
